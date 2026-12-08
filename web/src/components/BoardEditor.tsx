@@ -5,12 +5,13 @@ import {
   CELL_WHITE,
   getBoardNumbers,
   getDisplayCell,
+  getFinalMarkLabels,
   toDataPosition,
   type CellUpdate,
   type ProjectData,
 } from "../model/project";
 
-export type BoardMode = "input" | "black" | "double";
+export type BoardMode = "input" | "black" | "double" | "final";
 export type Direction = "right" | "down";
 export type Position = { row: number; col: number };
 
@@ -20,10 +21,11 @@ type Props = {
   direction: Direction;
   onDirectionChange: (direction: Direction) => void;
   onUpdateCells: (updates: { row: number; col: number; update: CellUpdate }[]) => void;
+  onToggleFinalMark: (row: number, col: number) => void;
   onType: (start: Position, text: string) => Position;
 };
 
-export function BoardEditor({ data, mode, direction, onDirectionChange, onUpdateCells, onType }: Props) {
+export function BoardEditor({ data, mode, direction, onDirectionChange, onUpdateCells, onToggleFinalMark, onType }: Props) {
   const size = data.cell.board_size;
   const [selected, setSelected] = useState<Position>({ row: 0, col: 0 });
   const inputRef = useRef<HTMLInputElement>(null);
@@ -44,6 +46,17 @@ export function BoardEditor({ data, mode, direction, onDirectionChange, onUpdate
       Array.from({ length: size }, (_, c) => {
         const [dr, dc] = toDataPosition(data, r, c);
         return dataNumbers[dr][dc];
+      }),
+    );
+  }, [data, size]);
+
+  // 画面上の位置ごとの最終回答の記号
+  const markLabels = useMemo(() => {
+    const labels = getFinalMarkLabels(data);
+    return Array.from({ length: size }, (_, r) =>
+      Array.from({ length: size }, (_, c) => {
+        const [dr, dc] = toDataPosition(data, r, c);
+        return labels[dr][dc];
       }),
     );
   }, [data, size]);
@@ -75,6 +88,10 @@ export function BoardEditor({ data, mode, direction, onDirectionChange, onUpdate
     const cell = getDisplayCell(data, row, col);
     if (mode === "black") {
       onUpdateCells([{ row, col, update: { state: cell.state === CELL_BLACK ? CELL_WHITE : CELL_BLACK } }]);
+      return;
+    }
+    if (mode === "final") {
+      if (cell.state !== CELL_BLACK) onToggleFinalMark(row, col);
       return;
     }
     if (mode === "double") {
@@ -189,6 +206,7 @@ export function BoardEditor({ data, mode, direction, onDirectionChange, onUpdate
                 }}
               >
                 {!black && numbers[row][col] !== null && <span className="number">{numbers[row][col]}</span>}
+                {!black && markLabels[row][col] && <span className="final-mark">{markLabels[row][col]}</span>}
                 {!black && <span className="char">{cell.charactor}</span>}
               </div>
             );

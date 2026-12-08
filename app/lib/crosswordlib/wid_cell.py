@@ -25,6 +25,8 @@ GRID_DATA = "grid_data"
 MAX_BOARD_SIZE = 30
 BOARD_TRANS = "board_trans"
 NUMBERING_MODE = "numbering_mode"
+# 最終回答の記号の位置（Web版で設定する）。デスクトップ版では表示しないが、保存し直しても消さない
+FINAL_MARKS = "final_marks"
 
 
 class CellBoard(QWidget):
@@ -45,6 +47,7 @@ class CellBoard(QWidget):
 
         self.trans_board = 0
         self.numbering_mode = NUMBERING_TOP_PRIORITY
+        self.final_marks = []
         self.board = TableLaout(self)
         self.set_board()
 
@@ -225,6 +228,7 @@ class CellBoard(QWidget):
 
     def clear(self):
         clear_cells(self.widget, self.n, Cell_White)
+        self.final_marks = []
         self.reset()
         self.update()
 
@@ -240,6 +244,8 @@ class CellBoard(QWidget):
         ]
         save_data[BOARD_TRANS] = self.trans_board
         save_data[NUMBERING_MODE] = self.numbering_mode
+        if self.final_marks:
+            save_data[FINAL_MARKS] = [list(mark) for mark in self.final_marks]
         return save_data
 
     def load(self, load_data):
@@ -258,6 +264,8 @@ class CellBoard(QWidget):
             if numbering_mode in NUMBERING_MODES
             else NUMBERING_TOP_PRIORITY
         )
+        final_marks = load_data.get(FINAL_MARKS, [])
+        self.final_marks = final_marks if isinstance(final_marks, list) else []
         self.resize(n)
         self.reset()
         self.set_board()

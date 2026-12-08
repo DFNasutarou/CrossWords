@@ -10,6 +10,7 @@ import {
   CELL_DOUBLE,
   getBoardNumbers,
   getDisplayCell,
+  getFinalMarkLabels,
   getPlainText,
   toDataPosition,
   type KeyDirection,
@@ -147,6 +148,7 @@ function PreviewBoard({ data }: { data: ProjectData }) {
   const showNumber = getFlag(data, "board_number");
   const showText = getFlag(data, "board_text");
   const numbers = getBoardNumbers(data);
+  const marks = getFinalMarkLabels(data);
   const color = format.color;
 
   return (
@@ -158,6 +160,7 @@ function PreviewBoard({ data }: { data: ProjectData }) {
             const isBlack = boardBlack || value.state === CELL_BLACK;
             const [dr, dc] = toDataPosition(data, row, col);
             const number = numbers[dr][dc];
+            const mark = marks[dr][dc];
             const inset = Math.max(1, Math.floor((cell * 8) / 100));
             return (
               <div
@@ -171,6 +174,11 @@ function PreviewBoard({ data }: { data: ProjectData }) {
                 {!isBlack && showNumber && number !== null && (
                   <span className="preview-number" style={{ fontSize: `${Math.floor((cell * 20) / 100)}pt` }}>
                     {number}
+                  </span>
+                )}
+                {!isBlack && mark && (
+                  <span className="preview-mark" style={{ fontSize: `${Math.floor((cell * 20) / 100)}pt` }}>
+                    {mark}
                   </span>
                 )}
                 {!isBlack && showText && value.charactor && (

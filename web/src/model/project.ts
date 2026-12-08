@@ -36,6 +36,7 @@ export type ProjectData = {
     grid_data: CellData[][];
     board_trans: number;
     numbering_mode?: string;
+    final_marks?: unknown; // 最終回答の記号の位置（[行, 列] の並び。Web版で追加）
     [extra: string]: unknown;
   };
   key: {
@@ -280,6 +281,8 @@ export function setNumberingMode(document: ProjectDocument, mode: NumberingMode)
 // カギ文は「何番目のカギか」で紐づく（デスクトップ版と同じ）。
 export function refreshNumbering(document: ProjectDocument): ProjectDocument {
   const { data } = document;
+  // 黒マスになった・盤の外に出たマスの最終回答記号は外す
+  if (data.cell.final_marks !== undefined) data.cell.final_marks = getFinalMarks(data);
   const states = data.cell.grid_data.map((row) => row.map((cell) => cell.state === CELL_BLACK));
   const chars = data.cell.grid_data.map((row) => row.map((cell) => cell.charactor));
   const result = computeNumbering(states, chars, getNumberingMode(data));
@@ -318,6 +321,7 @@ export function clearBoardAndKeys(document: ProjectDocument): ProjectDocument {
   next.data.key.col_title = [getPlainText(next.data.key.col_title)];
   next.data.title_text = [""];
   next.data.world.title_text = "";
+  if (next.data.cell.final_marks !== undefined) next.data.cell.final_marks = [];
   return refreshNumbering(next);
 }
 
@@ -391,4 +395,77 @@ export function applyBlackGrid(document: ProjectDocument, grid: number[][], mode
     }),
   );
   return refreshNumbering(next);
+}
+
+// ---------- 最終回答の記号 ----------
+// 最終回答に使うマスに、選んだ順で A, B, C… の記号を付ける（マスの右上に表示）。
+// data.cell.final_marks に [行, 列]（データ上の位置）を記号の順に保存する。
+
+export type MarkPosition = [number, number];
+
+// 0 → A、25 → Z、26 → AA …
+export function markLabel(index: number): string {
+  let label = "";
+  let n = index;
+  do {
+    label = String.fromCharCode(65 + (n % 26)) + label;
+    n = Math.floor(n / 26) - 1;
+  } while (n >= 0);
+  return label;
+}
+
+// 有効な記号の位置（盤内・白マス・重複なし）を記号の順に返す
+export function getFinalMarks(data: ProjectData): MarkPosition[] {
+  const source = data.cell.final_marks;
+  if (!Array.isArray(source)) return [];
+  const size = data.cell.board_size;
+  const seen = new Set<string>();
+  const marks: MarkPosition[] = [];
+  for (const value of source) {
+    if (!Array.isArray(value) || value.length !== 2) continue;
+    const [row, col] = value.map(Number);
+    if (!Number.isInteger(row) || !Number.isInteger(col) || row < 0 || col < 0 || row >= size || col >= size) continue;
+    if (data.cell.grid_data[row][col].state === CELL_BLACK) continue;
+    const key = `${row},${col}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    marks.push([row, col]);
+  }
+  return marks;
+}
+
+// データ上の位置ごとの記号（無ければ null）
+export function getFinalMarkLabels(data: ProjectData): (string | null)[][] {
+  const size = data.cell.board_size;
+  const labels: (string | null)[][] = Array.from({ length: size }, () => Array(size).fill(null));
+  getFinalMarks(data).forEach(([row, col], index) => {
+    labels[row][col] = markLabel(index);
+  });
+  return labels;
+}
+
+// 画面上の位置のマスに次の記号を付ける。付いていれば外して、後ろの記号を詰める
+export function toggleFinalMark(document: ProjectDocument, row: number, col: number): ProjectDocument {
+  const [r, c] = toDataPosition(document.data, row, col);
+  const state = document.data.cell.grid_data[r]?.[c]?.state;
+  if (state === undefined || state === CELL_BLACK) return document;
+  const marks = getFinalMarks(document.data);
+  const index = marks.findIndex(([mr, mc]) => mr === r && mc === c);
+  const next = clone(document);
+  next.data.cell.final_marks = index >= 0 ? marks.filter((_, i) => i !== index) : [...marks, [r, c]];
+  return next;
+}
+
+export function clearFinalMarks(document: ProjectDocument): ProjectDocument {
+  const next = clone(document);
+  next.data.cell.final_marks = [];
+  return next;
+}
+
+// 最終回答：記号の順に、そのマスの文字を並べる
+export function getFinalAnswer(data: ProjectData): { label: string; char: string }[] {
+  return getFinalMarks(data).map(([row, col], index) => ({
+    label: markLabel(index),
+    char: data.cell.grid_data[row][col].charactor,
+  }));
 }

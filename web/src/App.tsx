@@ -36,6 +36,9 @@ import {
   MIN_BOARD_SIZE,
   applyBlackGrid,
   clearBoardAndKeys,
+  clearFinalMarks,
+  getFinalAnswer,
+  toggleFinalMark,
   getNumberingMode,
   getPlainText,
   makeNewProject,
@@ -254,6 +257,7 @@ export function App() {
   };
 
   const size = data.cell.board_size;
+  const finalAnswer = getFinalAnswer(data);
   const folder = target?.kind === "folder" ? target.folder : null;
   const imageSources = useLoadedImageSources(folder, data.image_assets, imageRevision);
 
@@ -496,6 +500,7 @@ export function App() {
                     ["input", "文字入力"],
                     ["black", "黒マス"],
                     ["double", "二重マス"],
+                    ["final", "最終回答"],
                   ] as [BoardMode, string][]
                 ).map(([value, label]) => (
                   <button
@@ -552,6 +557,7 @@ export function App() {
               direction={direction}
               onDirectionChange={setDirection}
               onUpdateCells={(updates) => change(updateCells(document, updates))}
+              onToggleFinalMark={(row, col) => change(toggleFinalMark(document, row, col))}
               onType={(start: Position, text: string) => {
                 const result = typeIntoBoard(document, start, direction, text);
                 change(result.document);
@@ -559,6 +565,33 @@ export function App() {
               }}
             />
           </section>
+
+          {(mode === "final" || finalAnswer.length > 0) && (
+            <section className="panel">
+              <h2>最終回答</h2>
+              {finalAnswer.length === 0 ? (
+                <p className="hint">「最終回答」モードで白マスをクリックすると、クリックした順に A, B, C… の記号が付きます。</p>
+              ) : (
+                <>
+                  <div className="final-answer">
+                    {finalAnswer.map(({ label, char }) => (
+                      <span key={label} className="pair">
+                        <b>{label}</b>
+                        {char || "□"}
+                      </span>
+                    ))}
+                    <span>→</span>
+                    <span className="word">{finalAnswer.map(({ char }) => char || "□").join("")}</span>
+                  </div>
+                  <div className="row-buttons" style={{ marginTop: 10 }}>
+                    <button type="button" onClick={() => change(clearFinalMarks(document))}>
+                      記号を全部外す
+                    </button>
+                  </div>
+                </>
+              )}
+            </section>
+          )}
 
           <QuickInputPanel data={data} onApply={(n, cells) => change(applyQuickInput(document, n, cells))} />
         </div>
@@ -595,5 +628,7 @@ function modeHint(mode: BoardMode) {
       return "クリックしたマスの白・黒を切り替えます。";
     case "double":
       return "クリックした白マスの二重マスを切り替えます。";
+    case "final":
+      return "最終回答に使う白マスをクリックすると、順に A, B, C… の記号がマスの右上に付きます。記号の付いたマスをもう一度クリックすると外れ、後ろの記号が詰まります。";
   }
 }
