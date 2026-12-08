@@ -384,3 +384,25 @@ kbd {
     print-color-adjust: exact;
   }
 }
+
+/* ---------- 拡大して黒塗り ---------- */
+.zoom-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); display: grid; place-items: center; z-index: 100; }
+.zoom-dialog { background: #fff; border-radius: 10px; padding: 16px; max-width: min(92vw, 720px); max-height: 92vh; overflow: auto; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); }
+.zoom-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.zoom-head h2 { font-size: 15px; margin: 0; }
+.zoom-stage { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 12px 0; }
+.zoom-box { position: relative; flex: none; background: #fff; border: 1px solid #999; cursor: crosshair; touch-action: none; user-select: none; overflow: hidden; }
+.zoom-glyph { position: absolute; left: 0; top: 0; transform-origin: 0 0; line-height: 1.25; white-space: pre; pointer-events: none; }
+.zoom-grid {
+  position: absolute; inset: 0; pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(47, 111, 214, 0.35) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(47, 111, 214, 0.35) 1px, transparent 1px);
+  background-size: 10% 10%;
+}
+.zoom-rect { position: absolute; opacity: 0.75; cursor: pointer; }
+.zoom-rect:hover { outline: 2px solid #e33; }
+.zoom-rect.ghost { background: #ff9a9a; opacity: 0.6; pointer-events: none; }
+.zoom-strip { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
+.zoom-strip button { min-width: 30px; padding: 2px 6px; font-family: "MS Gothic", monospace; }
+.zoom-strip button.active { background: var(--accent-soft); border-color: var(--accent); }

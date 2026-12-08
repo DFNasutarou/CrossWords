@@ -3,6 +3,7 @@ import { getInlineImages } from "../model/inline-images";
 import { fineSquare, getSquares, snapSquare, type Square } from "../model/display";
 import { getPlainText } from "../model/project";
 import { useImageSources } from "./image-sources";
+import { ZoomBlackout } from "./ZoomBlackout";
 
 // デスクトップ版の文字は MS ゴシック（等幅）。黒塗り位置は「あ」の幅を1文字として計算する
 export const TEXT_FONT = '"MS Gothic", "ＭＳ ゴシック", "Osaka-Mono", monospace';
@@ -33,7 +34,7 @@ type Props = {
   black: boolean; // 黒塗りを表示する
   editable: boolean; // ドラッグで黒塗りを追加・クリックで削除できる
   onPick?: (position: number) => void; // 指定中なら、クリックした文字位置（0 で先頭）を返す
-  fine?: boolean; // 細かく黒塗り：文字単位に揃えず、ドラッグした矩形（1/10 単位）で黒塗りする
+  fine?: boolean; // 細かく黒塗り：ドラッグした矩形（1/10 単位）で黒塗りする。文字のクリックで拡大画面を開く
   margin?: [number, number, number, number];
   onAddSquare?: (square: Square) => void;
   onRemoveSquare?: (index: number) => void;
@@ -66,6 +67,8 @@ export function BlackoutText({
   const labelRef = useRef<HTMLDivElement>(null);
   type Drag = { start: number; current: number; startY: number; currentY: number };
   const [drag, setDrag] = useState<Drag | null>(null);
+  // 拡大して黒塗りする文字（細かく黒塗りのとき、文字をクリックで開く）
+  const [zoom, setZoom] = useState<{ index: number; lineHeight: number } | null>(null);
 
   // 画像の幅を除いた「本文上の横位置」に変換する（デスクトップ版 _text_x_from_display_x）
   const textX = (displayX: number) => {
@@ -146,7 +149,14 @@ export function BlackoutText({
           setDrag(null);
           // ほぼ動かさないクリックは追加しない（黒塗りの削除はクリックで行う）
           const square = squareFromDrag(drag);
-          if (square) onAddSquare?.(square);
+          if (square) {
+            onAddSquare?.(square);
+          } else if (fine && !moved(drag)) {
+            // 細かく黒塗りでは、クリックした文字を拡大して指定する
+            const index = Math.floor(textX(drag.start) / unit);
+            const lineHeight = labelRef.current?.getBoundingClientRect().height ?? 0;
+            if (index >= 0 && index < chars.length && lineHeight > 0) setZoom({ index, lineHeight });
+          }
         },
         onPointerCancel: () => setDrag(null),
       }
@@ -204,21 +214,38 @@ export function BlackoutText({
                 key={index}
                 className="blackout-rect"
                 style={{ ...rect, background: blackColor }}
-                title={editable && !onPick ? "クリックで黒塗りを消す" : undefined}
+                title={editable && !onPick ? (fine ? "クリックで拡大して編集" : "クリックで黒塗りを消す") : undefined}
                 onPointerDown={
-                  editable && !onPick
+                  editable && !onPick && !fine
                     ? (event) => {
                         event.stopPropagation();
                       }
                     : undefined
                 }
-                onClick={editable && !onPick ? () => onRemoveSquare?.(index) : undefined}
+                onClick={editable && !onPick && !fine ? () => onRemoveSquare?.(index) : undefined}
               />
             );
           })}
         {ghost && <span className="blackout-rect ghost" style={rectStyle(ghost) ?? undefined} />}
         </span>
       </div>
+      {zoom && editable && fine && chars.length > 0 && (
+        <ZoomBlackout
+          chars={chars}
+          index={Math.min(zoom.index, chars.length - 1)}
+          squares={squares}
+          fontFamily={TEXT_FONT}
+          fontSize={fontSize}
+          unit={unit}
+          lineHeight={zoom.lineHeight}
+          color={color}
+          blackColor={blackColor}
+          onIndexChange={(index) => setZoom({ ...zoom, index: Math.min(Math.max(0, index), chars.length - 1) })}
+          onAddSquare={(square) => onAddSquare?.(square)}
+          onRemoveSquare={(index) => onRemoveSquare?.(index)}
+          onClose={() => setZoom(null)}
+        />
+      )}
     </div>
   );
 }
