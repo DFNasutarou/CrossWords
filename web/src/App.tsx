@@ -1,6 +1,18 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { BoardEditor, type BoardMode, type Direction, type Position } from "./components/BoardEditor";
 import { CluePanel } from "./components/CluePanel";
+import { DisplayPanel } from "./components/DisplayPanel";
+import { ImageSourcesContext, useLoadedImageSources } from "./components/image-sources";
+import { PreviewPage } from "./components/PreviewPage";
+import { exportPng } from "./export-png";
+import {
+  addSquare,
+  removeSquare,
+  setFormat,
+  toggleFlag,
+  toggleKeySort,
+  toggleTranspose,
+} from "./model/display";
 import { QuickInputPanel } from "./components/QuickInputPanel";
 import { historyReducer, initHistory } from "./model/history";
 import {
@@ -48,6 +60,9 @@ export function App() {
   const [mode, setMode] = useState<BoardMode>("input");
   const [direction, setDirection] = useState<Direction>("right");
   const [newSize, setNewSize] = useState(5);
+  const [view, setView] = useState<"edit" | "preview">("edit");
+  const [exporting, setExporting] = useState(false);
+  const previewRef = useRef<HTMLDivElement>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
   const fsAccess = supportsFileSystemAccess();
 
@@ -213,6 +228,23 @@ export function App() {
   };
 
   const size = data.cell.board_size;
+  const folder = target?.kind === "folder" ? target.folder : null;
+  const imageSources = useLoadedImageSources(folder, data.image_assets);
+  const hasImages = Object.keys(data.image_assets ?? {}).length > 0;
+
+  const exportImage = async (scale: number) => {
+    if (!previewRef.current) return;
+    setExporting(true);
+    try {
+      const baseName = name.replace(/\/data\.json$|\.json$/i, "").replace(/[\\/:*?"<>|]/g, "_") || "crossword";
+      await exportPng(previewRef.current, `${baseName}${scale > 1 ? "@2x" : ""}.png`, scale);
+      setMessage("画像を保存しました。");
+    } catch (error) {
+      handleError(error);
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <div className="app">
@@ -271,6 +303,40 @@ export function App() {
         )}
       </div>
 
+      <nav className="view-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={view === "edit"} className={view === "edit" ? "active" : ""} onClick={() => setView("edit")}>
+          編集
+        </button>
+        <button type="button" role="tab" aria-selected={view === "preview"} className={view === "preview" ? "active" : ""} onClick={() => setView("preview")}>
+          仕上がり（黒塗り・書式・画像保存）
+        </button>
+      </nav>
+
+      {view === "preview" ? (
+        <main className="layout preview-layout">
+          <DisplayPanel
+            data={data}
+            onToggle={(flag) => change(toggleFlag(document, flag))}
+            onFormat={(key, values) => change(setFormat(document, key, values), `format-${key}`)}
+            onTranspose={() => change(toggleTranspose(document))}
+            onKeySort={() => change(toggleKeySort(document))}
+            onExport={exportImage}
+            exporting={exporting}
+            hasImages={hasImages}
+            imagesAvailable={folder !== null}
+          />
+          <div className="preview-scroll">
+            <ImageSourcesContext.Provider value={imageSources}>
+              <PreviewPage
+                ref={previewRef}
+                data={data}
+                onAddSquare={(ref, square) => change(addSquare(document, ref, square))}
+                onRemoveSquare={(ref, index) => change(removeSquare(document, ref, index))}
+              />
+            </ImageSourcesContext.Provider>
+          </div>
+        </main>
+      ) : (
       <main className="layout">
         <div className="column">
           <section className="panel">
@@ -367,6 +433,7 @@ export function App() {
           />
         </div>
       </main>
+      )}
     </div>
   );
 }

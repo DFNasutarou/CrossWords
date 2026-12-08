@@ -206,3 +206,102 @@ kbd {
   .toolbar { position: static; }
   .cell .char { font-size: 20px; }
 }
+
+/* ---------- 表示切り替え ---------- */
+.view-tabs { display: flex; gap: 4px; padding: 0 16px 10px; }
+.view-tabs button { border-radius: 999px; }
+.view-tabs button.active { background: var(--text); border-color: var(--text); color: #fff; }
+
+/* ---------- 仕上がり ---------- */
+.preview-layout { grid-template-columns: minmax(260px, 320px) minmax(0, 1fr); }
+@media (max-width: 900px) {
+  .preview-layout { grid-template-columns: minmax(0, 1fr); }
+}
+.preview-scroll {
+  overflow: auto;
+  background: #e9e7e2;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px;
+  min-width: 0;
+}
+.preview-page {
+  /* デスクトップ版の画面と同じく白背景に余白10px、盤とカギの間20px */
+  background: #ffffff;
+  width: max-content;
+  color: #000;
+  padding: 10px;
+}
+.preview-title { display: flex; justify-content: center; padding-bottom: 10px; }
+.preview-body { display: flex; gap: 20px; align-items: flex-start; }
+.preview-board-wrap { box-sizing: border-box; flex: none; }
+.preview-board { display: grid; width: max-content; }
+.preview-cell {
+  position: relative;
+  border: 1px solid;
+  margin: -0.5px;
+  font-family: "Yu Gothic UI", "Meiryo", sans-serif;
+}
+.preview-double { position: absolute; border: 1px solid; }
+.preview-number { position: absolute; top: 1px; left: 2px; line-height: 1; }
+.preview-char {
+  position: absolute;
+  inset: 4px 0 0 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.preview-keys { display: flex; flex-direction: column; }
+.preview-spacer { height: 10px; }
+.preview-key { display: flex; gap: 8px; align-items: flex-start; }
+.preview-answer { font-family: "MS Gothic", monospace; white-space: pre; }
+
+.blackout-text { flex: none; }
+.blackout-label {
+  position: relative;
+  white-space: pre-wrap;
+  line-height: 1.25;
+  width: max-content;
+}
+.blackout-text.editable .blackout-label { cursor: text; touch-action: none; user-select: none; }
+.blackout-text.editable .blackout-label:hover { outline: 1px dashed #c9c6be; }
+.blackout-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.blackout-rect { position: absolute; }
+.blackout-text.editable .blackout-rect:not(.ghost) { pointer-events: auto; cursor: pointer; }
+.blackout-rect.ghost { background: #ffcccc; opacity: 0.85; }
+.exporting .blackout-rect.ghost { display: none; }
+.exporting .blackout-text.editable .blackout-label { outline: none; }
+.inline-image-wrap img, .inline-image-missing { vertical-align: bottom; }
+.inline-image-missing {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed #b0aca3;
+  color: #8a867d;
+  font-size: 11px;
+  font-family: system-ui, sans-serif;
+}
+
+/* ---------- 表示・書式パネル ---------- */
+.flag-list { display: grid; gap: 6px; margin-bottom: 12px; }
+.flag { display: flex; gap: 8px; align-items: center; font-size: 14px; cursor: pointer; }
+.hint.warn { color: #9a6700; }
+.format-section { border-top: 1px solid #eceae5; }
+.format-toggle {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  padding: 8px 2px;
+  text-align: left;
+  background: transparent;
+}
+.format-summary { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
+.swatch { width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--line); }
+.format-fields { display: grid; gap: 8px; padding: 0 2px 12px; }
+.field { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
+.field input[type="number"] { width: 100%; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; color: var(--text); }
+.field input[type="color"] { width: 48px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 6px; }
+.margin-inputs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
