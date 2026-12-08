@@ -7,3 +7,6 @@ node_modules/
 
 # Web版で作成した個人のテスト用プロジェクト
 save/nasuweb/
+
+# 古い配布用パッケージ（cross.zip を展開したもの）
+cross/
