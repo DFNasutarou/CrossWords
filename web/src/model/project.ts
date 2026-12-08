@@ -354,3 +354,41 @@ export function setKeyHeading(
   next.data.key[which] = setPlainText(next.data.key[which], text);
   return next;
 }
+
+// ---------- 盤面列挙との連携 ----------
+
+// 今のカギ欄から列挙の入力を作る（デスクトップ版 get_clue_number_patterns と同じ）。
+// 番号が黒塗りされたカギは不明（null）として扱う。
+export function getCluePatterns(data: ProjectData): { vertical: (number | string | null)[]; horizontal: (number | string | null)[] } {
+  const pattern = (keys: KeyEntry[]) =>
+    keys
+      .filter((key) => getPlainText(key.key_name) !== "")
+      .map((key) => {
+        if (countBlackouts(key.key_name) > 0) return null;
+        const text = getPlainText(key.key_name).trim();
+        return /^\d+$/.test(text) ? Number(text) : text;
+      });
+  return { vertical: pattern(data.key.row_key), horizontal: pattern(data.key.col_key) };
+}
+
+// 列挙した黒マス配置を盤面に反映する（デスクトップ版 apply_black_grid と同じ）。
+// grid[row][col] が 1 なら黒マス。白マスの文字と二重マスは残す。
+export function applyBlackGrid(document: ProjectDocument, grid: number[][], mode: NumberingMode): ProjectDocument {
+  const size = grid.length;
+  if (size < MIN_BOARD_SIZE || size > MAX_BOARD_SIZE || grid.some((row) => row.length !== size)) return document;
+  const next = clone(document);
+  next.data.cell.numbering_mode = mode;
+  resizeBoardInPlace(next.data, size);
+  grid.forEach((row, r) =>
+    row.forEach((value, c) => {
+      const cell = next.data.cell.grid_data[r][c];
+      if (value === 1) {
+        cell.state = CELL_BLACK;
+        cell.charactor = "";
+      } else if (cell.state === CELL_BLACK) {
+        cell.state = CELL_WHITE;
+      }
+    }),
+  );
+  return refreshNumbering(next);
+}

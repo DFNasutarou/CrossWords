@@ -17,7 +17,7 @@ function Extras({ content }: { content: unknown }) {
   const images = countInlineImages(content);
   if (!blackouts && !images) return null;
   return (
-    <span className="extras" title="Web版ではまだ編集できません。保存しても残ります。">
+    <span className="extras" title="黒塗りは「仕上がり」タブで追加・削除できます。">
       {blackouts > 0 && <span>黒塗り{blackouts}</span>}
       {images > 0 && <span>画像{images}</span>}
     </span>

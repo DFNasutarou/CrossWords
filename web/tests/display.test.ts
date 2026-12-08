@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   addSquare,
+  fineSquare,
   getFlag,
   getFormat,
   getSquares,
@@ -80,5 +81,19 @@ describe("表示と書式", () => {
     expect(next.data.cell.board_trans).toBe(1);
     expect(next.data.key.key_trans).toBe(1);
     expect(toggleKeySort(next).data.key.key_sort).toBe(1);
+  });
+});
+
+describe("細かく黒塗り", () => {
+  it("ドラッグした矩形を 1/10 文字・1/10 高さ単位にする", () => {
+    // 1文字20px・5文字・高さ30px。10px→33px、0px→15px は x 5～17、y 0～5
+    expect(fineSquare(10, 33, 0, 15, 20, 5, 30)).toEqual([[5, 17], [0, 5]]);
+    // 逆方向・範囲外は端に寄せる
+    expect(fineSquare(500, 90, 40, 18, 20, 5, 30)).toEqual([[45, 50], [6, 10]]);
+  });
+
+  it("幅か高さが 0 になる範囲は作らない", () => {
+    expect(fineSquare(10, 10.5, 0, 30, 20, 5, 30)).toBeNull();
+    expect(fineSquare(10, 50, 14, 15, 20, 5, 30)).toBeNull();
   });
 });

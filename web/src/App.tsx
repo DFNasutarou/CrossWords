@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { BoardEditor, type BoardMode, type Direction, type Position } from "./components/BoardEditor";
 import { CluePanel } from "./components/CluePanel";
+import { EnumeratorPanel } from "./components/EnumeratorPanel";
 import { DisplayPanel } from "./components/DisplayPanel";
+import { ImagePanel } from "./components/ImagePanel";
 import { ImageSourcesContext, useLoadedImageSources } from "./components/image-sources";
 import { PreviewPage } from "./components/PreviewPage";
+import { exportPdf } from "./export-pdf";
 import { exportPng } from "./export-png";
 import {
   addSquare,
   removeSquare,
   setFormat,
+  type TextRef,
   toggleFlag,
   toggleKeySort,
   toggleTranspose,
@@ -16,8 +20,21 @@ import {
 import { QuickInputPanel } from "./components/QuickInputPanel";
 import { historyReducer, initHistory } from "./model/history";
 import {
+  MAX_IMAGE_BYTES,
+  getImageAssets,
+  insertInlineImage,
+  makeAssetPath,
+  newId,
+  removeImageAssets,
+  removeInlineImage,
+  setImageAsset,
+  unusedAssetIds,
+  updateInlineImage,
+} from "./model/inline-images";
+import {
   MAX_BOARD_SIZE,
   MIN_BOARD_SIZE,
+  applyBlackGrid,
   clearBoardAndKeys,
   getNumberingMode,
   getPlainText,
@@ -33,14 +50,18 @@ import {
 import { applyQuickInput, typeIntoBoard } from "./model/quick-input";
 import { loadSession, saveSession } from "./storage/autosave";
 import {
+  deleteAssetFile,
   downloadProject,
+  ensureWritePermission,
   isAbortError,
   openProjectFile,
   openProjectFolder,
+  readImageSize,
   readUploadedFile,
   saveAsFolder,
   supportsFileSystemAccess,
   targetName,
+  writeAssetFile,
   writeProject,
   type FileTarget,
   type OpenedProject,
@@ -60,8 +81,13 @@ export function App() {
   const [mode, setMode] = useState<BoardMode>("input");
   const [direction, setDirection] = useState<Direction>("right");
   const [newSize, setNewSize] = useState(5);
-  const [view, setView] = useState<"edit" | "preview">("edit");
+  const [fineBlackout, setFineBlackout] = useState(false);
+  const [view, setView] = useState<"edit" | "preview" | "enumerate">("edit");
   const [exporting, setExporting] = useState(false);
+  const [imageRevision, setImageRevision] = useState(0);
+  const [imageBusy, setImageBusy] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<{ ref: TextRef; position: number } | null>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
   const fsAccess = supportsFileSystemAccess();
@@ -151,7 +177,7 @@ export function App() {
 
   const saveAs = async () => {
     try {
-      const saved = await saveAsFolder(document);
+      const saved = await saveAsFolder(document, target?.kind === "folder" ? target.folder : null);
       if (!saved) return;
       setTarget(saved);
       setName(targetName(saved));
@@ -229,14 +255,85 @@ export function App() {
 
   const size = data.cell.board_size;
   const folder = target?.kind === "folder" ? target.folder : null;
-  const imageSources = useLoadedImageSources(folder, data.image_assets);
+  const imageSources = useLoadedImageSources(folder, data.image_assets, imageRevision);
+
+  // 画像ファイルをプロジェクトフォルダの picture/inline/ へ書き込み、登録情報を作る
+  const storeImage = async (file: File, assetId: string) => {
+    if (!folder || !target) throw new Error("プロジェクトフォルダを開いてください。");
+    if (file.size > MAX_IMAGE_BYTES) throw new Error("画像が大きすぎます（20MB まで）。");
+    if (!(await ensureWritePermission(target))) throw new Error("フォルダへの書き込みが許可されませんでした。");
+    const size = await readImageSize(file).catch(() => {
+      throw new Error("画像として読み込めませんでした。");
+    });
+    const path = makeAssetPath(file.name, assetId);
+    await writeAssetFile(folder, path, file);
+    return { name: file.name, path, mime_type: file.type || "image/png", width: size.width, height: size.height };
+  };
+
+  const registerImage = async (file: File) => {
+    setImageBusy(true);
+    try {
+      const assetId = newId();
+      const asset = await storeImage(file, assetId);
+      change(setImageAsset(document, assetId, asset));
+      setImageRevision((n) => n + 1);
+      setMessage(`画像「${file.name}」を登録しました。`);
+      return assetId;
+    } catch (error) {
+      handleError(error);
+      return null;
+    } finally {
+      setImageBusy(false);
+    }
+  };
+
+  const relinkImage = async (assetId: string, file: File) => {
+    setImageBusy(true);
+    try {
+      const asset = await storeImage(file, assetId);
+      change(setImageAsset(document, assetId, asset));
+      setImageRevision((n) => n + 1);
+      setMessage(`画像を「${file.name}」に置き換えました。`);
+    } catch (error) {
+      handleError(error);
+    } finally {
+      setImageBusy(false);
+    }
+  };
+
+  const cleanupImages = async () => {
+    const ids = unusedAssetIds(data);
+    if (!folder || !target || ids.length === 0) return;
+    if (!window.confirm(`使われていない画像 ${ids.length} 件を、登録とファイルごと削除します。ファイルは元に戻せません。よろしいですか？`)) return;
+    setImageBusy(true);
+    try {
+      if (!(await ensureWritePermission(target))) throw new Error("フォルダへの書き込みが許可されませんでした。");
+      const assets = getImageAssets(data);
+      for (const id of ids) await deleteAssetFile(folder, assets[id].path);
+      change(removeImageAssets(document, ids));
+      setMessage(`未使用の画像 ${ids.length} 件を削除しました。`);
+    } catch (error) {
+      handleError(error);
+    } finally {
+      setImageBusy(false);
+    }
+  };
   const hasImages = Object.keys(data.image_assets ?? {}).length > 0;
+
+  const exportBaseName = () =>
+    name.replace(/\/data\.json$|\.json$/i, "").replace(/[\\/:*?"<>|]/g, "_") || "crossword";
+
+  const exportPdfFile = () => {
+    if (!previewRef.current) return;
+    exportPdf(previewRef.current, exportBaseName());
+    setMessage("印刷画面で送信先を「PDF に保存」にすると PDF になります。");
+  };
 
   const exportImage = async (scale: number) => {
     if (!previewRef.current) return;
     setExporting(true);
     try {
-      const baseName = name.replace(/\/data\.json$|\.json$/i, "").replace(/[\\/:*?"<>|]/g, "_") || "crossword";
+      const baseName = exportBaseName();
       await exportPng(previewRef.current, `${baseName}${scale > 1 ? "@2x" : ""}.png`, scale);
       setMessage("画像を保存しました。");
     } catch (error) {
@@ -310,9 +407,21 @@ export function App() {
         <button type="button" role="tab" aria-selected={view === "preview"} className={view === "preview" ? "active" : ""} onClick={() => setView("preview")}>
           仕上がり（黒塗り・書式・画像保存）
         </button>
+        <button type="button" role="tab" aria-selected={view === "enumerate"} className={view === "enumerate" ? "active" : ""} onClick={() => setView("enumerate")}>
+          盤面を探す（カギ番号から）
+        </button>
       </nav>
 
-      {view === "preview" ? (
+      {view === "enumerate" ? (
+        <EnumeratorPanel
+          data={data}
+          onApply={(grid, numberingMode) => {
+            change(applyBlackGrid(document, grid, numberingMode));
+            setView("edit");
+          }}
+        />
+      ) : view === "preview" ? (
+        <ImageSourcesContext.Provider value={imageSources}>
         <main className="layout preview-layout">
           <DisplayPanel
             data={data}
@@ -321,21 +430,50 @@ export function App() {
             onTranspose={() => change(toggleTranspose(document))}
             onKeySort={() => change(toggleKeySort(document))}
             onExport={exportImage}
+            onExportPdf={exportPdfFile}
             exporting={exporting}
             hasImages={hasImages}
             imagesAvailable={folder !== null}
-          />
+            fine={fineBlackout}
+            onFineChange={setFineBlackout}
+          >
+            <ImagePanel
+              data={data}
+              canWrite={folder !== null}
+              busy={imageBusy}
+              picked={picked}
+              picking={picking}
+              onStartPick={() => setPicking(!picking)}
+              onRegister={registerImage}
+              onRelink={relinkImage}
+              onCleanup={cleanupImages}
+              onInsert={(ref, image) => {
+                change(insertInlineImage(document, ref, image));
+                setMessage("画像を差し込みました。");
+              }}
+              onUpdate={(ref, id, patch) => change(updateInlineImage(document, ref, id, patch), `image-${id}`)}
+              onRemove={(ref, id) => change(removeInlineImage(document, ref, id))}
+            />
+          </DisplayPanel>
           <div className="preview-scroll">
-            <ImageSourcesContext.Provider value={imageSources}>
               <PreviewPage
                 ref={previewRef}
                 data={data}
+                fine={fineBlackout}
+                onPick={
+                  picking
+                    ? (ref, position) => {
+                        setPicked({ ref, position });
+                        setPicking(false);
+                      }
+                    : undefined
+                }
                 onAddSquare={(ref, square) => change(addSquare(document, ref, square))}
                 onRemoveSquare={(ref, index) => change(removeSquare(document, ref, index))}
               />
-            </ImageSourcesContext.Provider>
           </div>
         </main>
+        </ImageSourcesContext.Provider>
       ) : (
       <main className="layout">
         <div className="column">

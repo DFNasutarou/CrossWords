@@ -305,3 +305,82 @@ kbd {
 .field input[type="number"] { width: 100%; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; color: var(--text); }
 .field input[type="color"] { width: 48px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 6px; }
 .margin-inputs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+
+/* ---------- 盤面を探す ---------- */
+.enumerator-layout .field { margin-bottom: 8px; }
+.enumerator-layout .field input:not([type]) {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 15px;
+  color: var(--text);
+}
+.enumerator-options { display: grid; gap: 8px; margin: 12px 0; font-size: 14px; }
+.enumerator-options label { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.enumerator-options input[type="number"] { width: 90px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; }
+.enumerator-apply { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 12px; font-size: 14px; }
+.candidate-list { display: flex; flex-wrap: wrap; gap: 8px; max-height: 70vh; overflow: auto; }
+.candidate {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  font-size: 11px;
+  cursor: pointer;
+}
+.candidate.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.mini-board { display: grid; border: 1px solid #000; width: max-content; background: #fff; }
+.mini-cell { position: relative; border: 0.5px solid #555; }
+.mini-cell.black { background: #000; }
+.mini-cell span { position: absolute; top: 1px; left: 2px; font-size: 9px; line-height: 1; }
+.blackout-mode { margin-bottom: 8px; }
+
+/* ---------- 文中画像 ---------- */
+.image-panel h3 { font-size: 13px; margin: 14px 0 6px; }
+.image-panel button.small { padding: 3px 8px; font-size: 12px; }
+.image-panel button.danger { color: #c0392b; }
+.image-panel button.active { background: var(--accent-soft); border-color: var(--accent); }
+.image-panel select { max-width: 100%; }
+.asset-list { display: grid; gap: 6px; margin-top: 10px; }
+.asset { display: grid; grid-template-columns: 48px 1fr auto; gap: 8px; align-items: center; padding: 4px; border: 1px solid var(--line); border-radius: 6px; }
+.asset.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.asset-thumb { width: 48px; height: 48px; padding: 2px; display: grid; place-items: center; background: #fff; }
+.asset-thumb img { max-width: 100%; max-height: 100%; }
+.asset-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: grid; }
+.asset-name small, .usage-head small { color: var(--muted); font-size: 11px; }
+.image-insert, .image-usages { display: grid; gap: 8px; }
+.image-fields { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
+.image-fields .field { flex: 1 1 70px; }
+.field select, .field input[type="number"] { padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; color: var(--text); }
+.usage { padding: 6px; border: 1px solid var(--line); border-radius: 6px; display: grid; gap: 6px; }
+.usage-head { display: grid; grid-template-columns: 32px 1fr auto; gap: 8px; align-items: center; font-size: 13px; }
+.usage-head span { display: grid; }
+.usage-head img, .usage-head .inline-image-missing { max-width: 32px; max-height: 32px; font-size: 9px; }
+.blackout-text.picking .blackout-label { cursor: text; outline: 1px dashed var(--accent); }
+
+/* ---------- PDF（印刷）：仕上がり画面だけを1ページに ---------- */
+@media print {
+  body.printing-preview * { visibility: hidden; }
+  body.printing-preview .print-target,
+  body.printing-preview .print-target * { visibility: visible; }
+  body.printing-preview .print-target {
+    position: fixed;
+    left: 0;
+    top: 0;
+    margin: 0;
+    box-shadow: none;
+  }
+  /* 画面の他の部分は高さ 0 にして、白紙の2ページ目と背景色を出さない */
+  html:has(body.printing-preview),
+  body.printing-preview { background: #fff; height: auto; }
+  body.printing-preview .app { height: 0; min-height: 0; overflow: hidden; }
+  body.printing-preview,
+  body.printing-preview .print-target * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

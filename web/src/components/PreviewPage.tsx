@@ -19,13 +19,15 @@ import { BlackoutText } from "./BlackoutText";
 
 type Props = {
   data: ProjectData;
+  fine: boolean; // 細かく黒塗り（文字の一部を隠す）
+  onPick?: (ref: TextRef, position: number) => void; // 文中画像の差し込み位置をクリックで指定中
   onAddSquare: (ref: TextRef, square: Square) => void;
   onRemoveSquare: (ref: TextRef, index: number) => void;
 };
 
 // デスクトップ版の画面（キャプチャされる範囲）と同じ並び：指示文、その下に盤とカギ
 export const PreviewPage = forwardRef<HTMLDivElement, Props>(function PreviewPage(
-  { data, onAddSquare, onRemoveSquare },
+  { data, fine, onPick, onAddSquare, onRemoveSquare },
   ref,
 ) {
   const black = getFlag(data, "black");
@@ -40,6 +42,8 @@ export const PreviewPage = forwardRef<HTMLDivElement, Props>(function PreviewPag
   const textProps = (textRef: TextRef) => ({
     black,
     editable: black,
+    fine,
+    onPick: onPick ? (position: number) => onPick(textRef, position) : undefined,
     blackColor,
     onAddSquare: (square: Square) => onAddSquare(textRef, square),
     onRemoveSquare: (index: number) => onRemoveSquare(textRef, index),

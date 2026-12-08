@@ -171,7 +171,7 @@ export function getTextContent(data: ProjectData, ref: TextRef): TextContent {
   }
 }
 
-function setTextContent(data: ProjectData, ref: TextRef, content: TextContent) {
+export function setTextContent(data: ProjectData, ref: TextRef, content: TextContent) {
   switch (ref.kind) {
     case "title":
       data.title_text = content;
@@ -240,4 +240,26 @@ export function snapSquare(startX: number, endX: number, unitWidth: number, text
   const start = characterIndex(startX);
   const end = characterIndex(endX);
   return [[Math.min(start, end) * 10, (Math.max(start, end) + 1) * 10], [0, 10]];
+}
+
+// 文字の一部だけを隠す「細かく黒塗り」：ドラッグした矩形を 1/10 文字・1/10 高さ単位に丸める。
+// デスクトップ版の保存形式（[[x1,x2],[y1,y2]]、x は 10 で 1 文字、y は 0～10 で行の高さ全体）のまま扱える。
+export function fineSquare(
+  startX: number,
+  endX: number,
+  startY: number,
+  endY: number,
+  unitWidth: number,
+  textLength: number,
+  height: number,
+): Square | null {
+  if (unitWidth <= 0 || textLength <= 0 || height <= 0) return null;
+  const toX = (x: number) => Math.min(Math.max(Math.round((x / unitWidth) * 10), 0), textLength * 10);
+  const toY = (y: number) => Math.min(Math.max(Math.round((y / height) * 10), 0), 10);
+  const x1 = Math.min(toX(startX), toX(endX));
+  const x2 = Math.max(toX(startX), toX(endX));
+  const y1 = Math.min(toY(startY), toY(endY));
+  const y2 = Math.max(toY(startY), toY(endY));
+  if (x1 === x2 || y1 === y2) return null;
+  return [[x1, x2], [y1, y2]];
 }

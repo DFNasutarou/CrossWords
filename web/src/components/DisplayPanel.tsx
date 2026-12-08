@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   DISPLAY_FLAGS,
   FORMAT_SECTIONS,
@@ -17,9 +17,13 @@ type Props = {
   onTranspose: () => void;
   onKeySort: () => void;
   onExport: (scale: number) => void;
+  onExportPdf: () => void;
   exporting: boolean;
   hasImages: boolean;
   imagesAvailable: boolean;
+  fine: boolean;
+  onFineChange: (fine: boolean) => void;
+  children?: ReactNode; // 下に続けて並べるパネル（文中画像など）
 };
 
 export function DisplayPanel({
@@ -29,21 +33,28 @@ export function DisplayPanel({
   onTranspose,
   onKeySort,
   onExport,
+  onExportPdf,
   exporting,
   hasImages,
   imagesAvailable,
+  fine,
+  onFineChange,
+  children,
 }: Props) {
   const [openFormat, setOpenFormat] = useState<FormatKey | null>(null);
   return (
     <div className="column display-panel">
       <section className="panel">
-        <h2>画像に保存</h2>
+        <h2>画像・PDFに保存</h2>
         <div className="row-buttons">
           <button type="button" className="primary" onClick={() => onExport(1)} disabled={exporting}>
             PNGで保存
           </button>
           <button type="button" onClick={() => onExport(2)} disabled={exporting}>
             高画質（2倍）
+          </button>
+          <button type="button" onClick={onExportPdf} disabled={exporting} title="印刷画面で送信先を「PDF に保存」にしてください">
+            PDFで保存
           </button>
         </div>
         {hasImages && !imagesAvailable && (
@@ -64,9 +75,21 @@ export function DisplayPanel({
           ))}
         </div>
         {getFlag(data, "black") && (
-          <p className="hint">
-            文字をドラッグすると、その範囲が文字単位で黒塗りになります。黒塗りをクリックすると消えます。
-          </p>
+          <>
+            <div className="segmented blackout-mode" role="radiogroup" aria-label="黒塗りの方法">
+              <button type="button" role="radio" aria-checked={!fine} className={!fine ? "active" : ""} onClick={() => onFineChange(false)}>
+                文字単位
+              </button>
+              <button type="button" role="radio" aria-checked={fine} className={fine ? "active" : ""} onClick={() => onFineChange(true)}>
+                細かく（文字の一部）
+              </button>
+            </div>
+            <p className="hint">
+              {fine
+                ? "隠したい部分を四角く囲むようにドラッグすると、その範囲だけ黒塗りになります（1/10文字単位）。黒塗りをクリックすると消えます。"
+                : "文字をドラッグすると、その範囲が文字単位で黒塗りになります。黒塗りをクリックすると消えます。"}
+            </p>
+          </>
         )}
         <div className="row-buttons">
           <button type="button" onClick={onTranspose}>盤の転置（縦横変換）</button>
@@ -141,6 +164,7 @@ export function DisplayPanel({
           );
         })}
       </section>
+      {children}
     </div>
   );
 }

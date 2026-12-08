@@ -1,5 +1,6 @@
 // 文中画像の表示用 URL。プロジェクトフォルダを開いているときだけ picture/ から読み込める。
 import { createContext, useContext, useEffect, useState } from "react";
+import { readAssetFile } from "../storage/files";
 
 export type ImageMode = "none" | "opaque" | "all";
 
@@ -15,20 +16,6 @@ export function useImageSources(): ImageSources {
 }
 
 type Asset = { path?: unknown };
-
-async function readAsset(folder: FileSystemDirectoryHandle, path: string): Promise<Blob | null> {
-  const parts = path.replace(/\\/g, "/").split("/").filter((part) => part && part !== ".");
-  if (parts.length === 0 || parts.includes("..")) return null;
-  try {
-    let directory = folder;
-    for (const part of parts.slice(0, -1)) directory = await directory.getDirectoryHandle(part);
-    const handle = await directory.getFileHandle(parts[parts.length - 1]);
-    return await handle.getFile();
-  } catch {
-    return null;
-  }
-}
-
 // 黒塗り用の画像を作る：opaque は透明部分以外を黒、all は画像全体を黒
 async function renderBlack(url: string, mode: "opaque" | "all"): Promise<string | null> {
   const image = new Image();
@@ -55,6 +42,7 @@ async function renderBlack(url: string, mode: "opaque" | "all"): Promise<string 
 export function useLoadedImageSources(
   folder: FileSystemDirectoryHandle | null,
   assets: Record<string, unknown> | undefined,
+  revision = 0, // 画像ファイルを置き換えたときに増やして読み直す
 ): ImageSources {
   const [sources, setSources] = useState<ImageSources>(EMPTY);
   const assetKey = JSON.stringify(assets ?? {});
@@ -71,7 +59,7 @@ export function useLoadedImageSources(
       for (const [id, value] of Object.entries(assets)) {
         const path = (value as Asset)?.path;
         if (typeof path !== "string") continue;
-        const blob = await readAsset(folder, path);
+        const blob = await readAssetFile(folder, path);
         if (!blob) continue;
         const url = URL.createObjectURL(blob);
         urls.push(url);
@@ -88,7 +76,7 @@ export function useLoadedImageSources(
       urls.forEach((url) => URL.revokeObjectURL(url));
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [folder, assetKey]);
+  }, [folder, assetKey, revision]);
 
   return sources;
 }
