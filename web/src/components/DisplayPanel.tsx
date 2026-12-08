@@ -133,13 +133,14 @@ export function DisplayPanel({
                     />
                   )}
                   <label className="field">
-                    <span>{section.key === "format_board" ? "線と黒マスの色" : "文字色"}</span>
+                    <span>{section.colorLabel ?? "文字色"}</span>
                     <input
                       type="color"
                       value={format.color}
                       onChange={(event) => onFormat(section.key, { color: event.target.value })}
                     />
                   </label>
+                  {!section.noMargin && (
                   <div className="field">
                     <span>余白（左・上・右・下 px）</span>
                     <div className="margin-inputs">
@@ -158,6 +159,7 @@ export function DisplayPanel({
                       ))}
                     </div>
                   </div>
+                  )}
                 </div>
               )}
             </div>

@@ -149,6 +149,7 @@ function PreviewBoard({ data }: { data: ProjectData }) {
   const showText = getFlag(data, "board_text");
   const numbers = getBoardNumbers(data);
   const marks = getFinalMarkLabels(data);
+  const markFormat = getFormat(data, "format_final_mark");
   const color = format.color;
 
   return (
@@ -177,7 +178,10 @@ function PreviewBoard({ data }: { data: ProjectData }) {
                   </span>
                 )}
                 {!isBlack && mark && (
-                  <span className="preview-mark" style={{ fontSize: `${Math.floor((cell * 20) / 100)}pt` }}>
+                  <span
+                    className="preview-mark"
+                    style={{ fontSize: `${Math.max(1, Math.floor((cell * markFormat.size) / 100))}pt`, color: markFormat.color }}
+                  >
                     {mark}
                   </span>
                 )}

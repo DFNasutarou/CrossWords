@@ -50,15 +50,31 @@ export type FormatKey =
   | "format_key_set"
   | "format_key_text"
   | "format_key_answer"
-  | "format_board";
+  | "format_board"
+  | "format_final_mark"; // 最終回答の記号（Web版で追加。size はマスに対する大きさ %）
 
-export const FORMAT_SECTIONS: { key: FormatKey; label: string; sizeLabel: string; widthLabel: string | null }[] = [
+export const FORMAT_SECTIONS: {
+  key: FormatKey;
+  label: string;
+  sizeLabel: string;
+  widthLabel: string | null;
+  colorLabel?: string;
+  noMargin?: boolean;
+}[] = [
   { key: "format_title", label: "指示文", sizeLabel: "文字サイズ (pt)", widthLabel: "最小幅 (px)" },
   { key: "format_key_title", label: "見出し（タテ／ヨコのカギ）", sizeLabel: "文字サイズ (pt)", widthLabel: "最小幅 (px)" },
   { key: "format_key_set", label: "カギ番号", sizeLabel: "文字サイズ (pt)", widthLabel: "最小幅 (px)" },
   { key: "format_key_text", label: "カギ文", sizeLabel: "文字サイズ (pt)", widthLabel: "最小幅 (px)" },
   { key: "format_key_answer", label: "答え", sizeLabel: "文字サイズ (pt)", widthLabel: null },
-  { key: "format_board", label: "盤", sizeLabel: "盤の大きさ (px)", widthLabel: null },
+  { key: "format_board", label: "盤", sizeLabel: "盤の大きさ (px)", widthLabel: null, colorLabel: "線と黒マスの色" },
+  {
+    key: "format_final_mark",
+    label: "最終回答の記号",
+    sizeLabel: "文字の大きさ（マスに対する %）",
+    widthLabel: null,
+    colorLabel: "記号の色",
+    noMargin: true,
+  },
 ];
 
 export type Format = {
@@ -75,6 +91,7 @@ const DEFAULT_FORMATS: Record<FormatKey, Format> = {
   format_key_text: { margin: [0, 0, 0, 0], size: 16, width: 480, color: "#000000" },
   format_key_answer: { margin: [0, 0, 0, 0], size: 16, width: 96, color: "#000000" },
   format_board: { margin: [0, 0, 0, 0], size: 400, width: 400, color: "#000000" },
+  format_final_mark: { margin: [0, 0, 0, 0], size: 20, width: 0, color: "#000000" },
 };
 
 // デスクトップ版の既定値は "#0000000"（7桁）のように色として不正なことがある。黒として扱う

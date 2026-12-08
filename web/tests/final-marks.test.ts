@@ -60,3 +60,14 @@ describe("最終回答の記号", () => {
     expect(getFinalMarks(parseProjectJson(serializeProject(document)).data)).toEqual([[2, 0]]);
   });
 });
+
+describe("最終回答の記号の書式", () => {
+  it("既定は黒・マスの 20%。色と大きさを変えて保存できる", async () => {
+    const { getFormat, setFormat } = await import("../src/model/display");
+    const document = makeNewProject(4);
+    expect(getFormat(document.data, "format_final_mark")).toMatchObject({ size: 20, color: "#000000" });
+    const next = setFormat(document, "format_final_mark", { color: "#ff0000", size: 30 });
+    const saved = parseProjectJson(serializeProject(next));
+    expect(getFormat(saved.data, "format_final_mark")).toMatchObject({ size: 30, color: "#ff0000" });
+  });
+});
